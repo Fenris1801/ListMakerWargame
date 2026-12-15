@@ -8,7 +8,7 @@ const LIMIT_PREFIX = 'limit::';
 const sumCost = (list: SelectionInstance[], typeId: Id): number => {
   let total = 0;
   for (const s of list) {
-    for (const c of s.baseCosts) if (c.typeId === typeId) total += c.value;
+    for (const c of s.baseCosts) if (c.typeId === typeId) total += c.value * s.number;
     total += sumCost(s.selections, typeId);
   }
   return total;
@@ -27,7 +27,7 @@ const measure = (ctx: EvalContext, c: Condition): number => {
   if (c.field.startsWith(LIMIT_PREFIX)) return remainingRoom(ctx, c.field.slice(LIMIT_PREFIX.length));
   let total = 0;
   for (const s of selectionsInScope(ctx, opts))
-    for (const cost of s.baseCosts) if (cost.typeId === c.field) total += cost.value;
+    for (const cost of s.baseCosts) if (cost.typeId === c.field) total += cost.value * s.number;
   return total;
 };
 

@@ -59,6 +59,12 @@ describe('evaluateCondition', () => {
     expect(evaluateCondition(ctx, cond({ ...limit, type: 'lessThan', value: 1 }))).toBe(true);
     expect(evaluateCondition(ctx, cond({ ...limit, type: 'atLeast', value: 1 }))).toBe(false);
   });
+  test('cost sums (type-id field and limit::) multiply each selection by its number', () => {
+    const ctx = ctxOf([sel('a', 2, { [DUCATS]: 50 }, [sel('b', 3, { [DUCATS]: 10 })])], { [DUCATS]: 700 });
+    expect(evaluateCondition(ctx, cond({ field: DUCATS, type: 'equalTo', value: 100 }))).toBe(true);
+    expect(evaluateCondition(ctx, cond({ field: DUCATS, type: 'equalTo', value: 130, includeChildSelections: true }))).toBe(true);
+    expect(evaluateCondition(ctx, cond({ field: `limit::${DUCATS}`, type: 'equalTo', value: 570 }))).toBe(true);
+  });
   test('limit:: with no roster limit is unbounded room', () => {
     const ctx = ctxOf([sel('a', 1, { [DUCATS]: 50 })]);
     expect(evaluateCondition(ctx, cond({ field: `limit::${DUCATS}`, type: 'atLeast', value: 1000 }))).toBe(true);
