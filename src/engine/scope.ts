@@ -31,16 +31,16 @@ export function resolveScope(ctx: EvalContext, scope: string): SelectionInstance
 }
 
 /**
- * Sums `number` of selections matching `childId` (any selection if omitted) under the scope.
+ * The distinct selections a scope reaches (optionally only those matching `childId`).
  * Container scopes (force/roster/primary-catalogue): the roots are the direct children; with
  * `includeChildSelections` their descendants count too. Selection scopes: the scope node's
  * children are direct; with `includeChildSelections` all descendants count. The scope node
- * itself is never counted for selection scopes.
+ * itself is never included for selection scopes.
  */
-export function countSelections(
+export function selectionsInScope(
   ctx: EvalContext,
   opts: { scope: string; childId?: Id; includeChildSelections: boolean },
-): number {
+): SelectionInstance[] {
   const nodes = resolveScope(ctx, opts.scope);
   // A Set: nested scope nodes (e.g. several ancestors) reach the same selection more than once.
   const candidates = new Set<SelectionInstance>();
@@ -50,8 +50,13 @@ export function countSelections(
   };
   if (isContainerScope(opts.scope)) children(nodes);
   else for (const n of nodes) children(n.selections);
-  let total = 0;
-  for (const s of candidates)
-    if (opts.childId === undefined || s.matchIds.includes(opts.childId)) total += s.number;
-  return total;
+  return [...candidates].filter(s => opts.childId === undefined || s.matchIds.includes(opts.childId));
+}
+
+/** Sums `number` of the selections {@link selectionsInScope} reaches. */
+export function countSelections(
+  ctx: EvalContext,
+  opts: { scope: string; childId?: Id; includeChildSelections: boolean },
+): number {
+  return selectionsInScope(ctx, opts).reduce((total, s) => total + s.number, 0);
 }
