@@ -38,4 +38,23 @@ describe('evaluateConstraints', () => {
     const r = roster([sel('p', 'P', [sel('u1', 'U')], 'unit'), sel('g', 'G', [sel('x', 'P')], 'group')]);
     expect(evaluateConstraints(D, r)).toEqual([]);
   });
+  test('percentValue cost limit is taken against the in-scope total, not the roster total', () => {
+    const cost = (v: number) => [{ typeId: 'duc', name: 'duc', value: v }];
+    const pct = { ...con('pct', 'max', 'parent', 20), field: 'duc', percentValue: true };
+    const d = data({ U: entry([pct]), X: entry(), P: entry() });
+    const withCost = (s: SelectionInstance, v: number) => ({ ...s, baseCosts: cost(v) });
+    const r = roster([
+      sel('p', 'P', [withCost(sel('u', 'U'), 10), withCost(sel('x', 'X'), 30)], 'unit'),
+      withCost(sel('big', 'P'), 100),
+    ]);
+    // in-scope total 40 -> limit 8 < actual 10 (roster-wide 140 would give 28 and pass)
+    expect(evaluateConstraints(d, r)).toEqual([
+      expect.objectContaining({ constraintId: 'pct', type: 'max', limit: 8, actual: 10 })]);
+  });
+  test('identical unanchored violations in different forces stay distinct', () => {
+    const d = data({ M: entry([con('mp', 'min', 'parent', 1)]) });
+    const two: Roster = { ...roster([sel('a', 'M')]),
+      forces: [roster([sel('a', 'M')]).forces[0], { ...roster([sel('b', 'M')]).forces[0], forceId: 'f2' }] };
+    expect(evaluateConstraints(d, two).map(v => v.instanceId)).toEqual(['a', 'b']);
+  });
 });

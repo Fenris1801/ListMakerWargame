@@ -1,11 +1,10 @@
 import type { Id } from '../data/types';
 import type { GameData } from '../data/game-data';
-import type { Roster } from '../roster/types';
+import type { Roster, SelectionInstance } from '../roster/types';
 import { eachSelectionContext } from './context';
 import { effectiveSource } from './source';
 import { applyModifiers } from './modifiers';
 import { countSelections, resolveScope, selectionsInScope } from './scope';
-import { computeCosts } from './cost';
 
 export interface ConstraintViolation {
   instanceId: string; constraintId: Id; type: 'min' | 'max';
@@ -15,7 +14,6 @@ export interface ConstraintViolation {
 /** Min/max violations over every selection's post-modifier constraints, deduped per constraint+scope anchor. */
 export function evaluateConstraints(data: GameData, roster: Roster): ConstraintViolation[] {
   const found = new Map<string, ConstraintViolation>();
-  let totals: Record<Id, number> | undefined;
   for (const { sel, ctx } of eachSelectionContext(data, roster)) {
     const src = effectiveSource(data, sel);
     const eff = applyModifiers(ctx, {
@@ -30,13 +28,10 @@ export function evaluateConstraints(data: GameData, roster: Roster): ConstraintV
       if (c.field === 'selections') {
         actual = countSelections(ctx, opts);
       } else {
-        actual = 0;
-        for (const s of selectionsInScope(ctx, opts))
-          for (const cost of s.baseCosts) if (cost.typeId === c.field) actual += cost.value * s.number;
-        if (c.percentValue) {
-          totals ??= computeCosts(data, roster);
-          limit = (c.value / 100) * (totals[c.field] ?? 0);
-        }
+        const sum = (list: SelectionInstance[]): number => list.reduce((t, s) =>
+          t + s.baseCosts.reduce((u, cost) => u + (cost.typeId === c.field ? cost.value * s.number : 0), 0), 0);
+        actual = sum(selectionsInScope(ctx, opts));
+        if (c.percentValue) limit = (c.value / 100) * sum(selectionsInScope(ctx, { ...opts, childId: undefined }));
       }
       const violated = c.type === 'max' ? actual > limit : actual < limit;
       if (!violated) continue;
@@ -44,7 +39,7 @@ export function evaluateConstraints(data: GameData, roster: Roster): ConstraintV
         c.scope === 'roster' ? 'roster'
         : c.scope === 'force' ? ctx.force.forceId
         : c.scope === 'self' ? sel.instanceId
-        : ['parent', 'model', 'ancestor'].includes(c.scope) ? (resolveScope(ctx, c.scope)[0]?.instanceId ?? '')
+        : ['parent', 'model', 'ancestor'].includes(c.scope) ? (resolveScope(ctx, c.scope)[0]?.instanceId ?? ctx.force.forceId)
         : c.scope;
       const key = `${c.id}|${anchor}`;
       if (!found.has(key))
