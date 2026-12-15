@@ -66,4 +66,13 @@ describe('scope', () => {
     expect(countSelections(ctx, { scope: 'force', includeChildSelections: false })).toBe(1 + 3);
     expect(countSelections(ctx, { scope: 'roster', childId: 'missing', includeChildSelections: true })).toBe(0);
   });
+  test('nested scope nodes do not double count a selection', () => {
+    const upg = sel('u2', 'upgrade', 2);
+    const inner = sel('m2', 'model', 1, [upg]);
+    const outer = sel('x2', 'unit', 1, [inner]);
+    const f: Force = { ...force, selections: [outer] };
+    const ctx: EvalContext = { data, roster: { ...roster, forces: [f] }, force: f, self: upg, ancestors: [inner, outer] };
+    expect(countSelections(ctx, { scope: 'ancestor', childId: 'u2', includeChildSelections: true })).toBe(2);
+    expect(countSelections(ctx, { scope: 'ancestor', childId: 'm2', includeChildSelections: false })).toBe(1);
+  });
 });

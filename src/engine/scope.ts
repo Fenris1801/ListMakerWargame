@@ -42,10 +42,11 @@ export function countSelections(
   opts: { scope: string; childId?: Id; includeChildSelections: boolean },
 ): number {
   const nodes = resolveScope(ctx, opts.scope);
-  const candidates: SelectionInstance[] = [];
+  // A Set: nested scope nodes (e.g. several ancestors) reach the same selection more than once.
+  const candidates = new Set<SelectionInstance>();
   const children = (list: SelectionInstance[]): void => {
-    if (opts.includeChildSelections) walk(list, candidates);
-    else candidates.push(...list);
+    const picked = opts.includeChildSelections ? walk(list, []) : list;
+    for (const s of picked) candidates.add(s);
   };
   if (isContainerScope(opts.scope)) children(nodes);
   else for (const n of nodes) children(n.selections);
