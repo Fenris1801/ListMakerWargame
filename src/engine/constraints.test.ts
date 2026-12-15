@@ -52,9 +52,35 @@ describe('evaluateConstraints', () => {
       expect.objectContaining({ constraintId: 'pct', type: 'max', limit: 8, actual: 10 })]);
   });
   test('identical unanchored violations in different forces stay distinct', () => {
-    const d = data({ M: entry([con('mp', 'min', 'parent', 1)]) });
+    const d = data({ M: entry([con('mp', 'min', 'model', 1)]) });
     const two: Roster = { ...roster([sel('a', 'M')]),
       forces: [roster([sel('a', 'M')]).forces[0], { ...roster([sel('b', 'M')]).forces[0], forceId: 'f2' }] };
     expect(evaluateConstraints(d, two).map(v => v.instanceId)).toEqual(['a', 'b']);
+  });
+  test('parent-scope min on a force-root selection counts within the force (no false violation)', () => {
+    const d = data({ M: entry([con('mp1', 'min', 'parent', 1)]) });
+    expect(evaluateConstraints(d, roster([sel('a', 'M')]))).toEqual([]);
+  });
+  test('parent-scope max-1 on two force-root instances fires once', () => {
+    const d = data({ M: entry([con('xp1', 'max', 'parent', 1)]) });
+    const v = evaluateConstraints(d, roster([sel('a', 'M'), sel('b', 'M')]));
+    expect(v).toEqual([expect.objectContaining({ constraintId: 'xp1', type: 'max', limit: 1, actual: 2 })]);
+  });
+  test('a group selection (entry without categoryLinks) does not throw', () => {
+    const group = { kind: 'group', constraints: [], modifiers: [], modifierGroups: [] };
+    const d = data({ GRP: group });
+    expect(() => evaluateConstraints(d, roster([sel('g', 'GRP', [], 'group')]))).not.toThrow();
+  });
+  test('a group with a min-1 self constraint and no children violates', () => {
+    const group = { kind: 'group', constraints: [con('gmin', 'min', 'self', 1)], modifiers: [], modifierGroups: [] };
+    const d = data({ GRP: group });
+    expect(evaluateConstraints(d, roster([sel('g', 'GRP', [], 'group')])))
+      .toEqual([expect.objectContaining({ constraintId: 'gmin', type: 'min', actual: 0, instanceId: 'g' })]);
+  });
+  test('roster-scope includeChildSelections=false counts only force roots: nested host is not counted (pinned)', () => {
+    const c = { ...con('rmax', 'max', 'roster', 1), includeChildSelections: false };
+    const d = data({ H: entry([c]), P: entry() });
+    const r = roster([sel('p', 'P', [sel('h1', 'H'), sel('h2', 'H')], 'unit')]);
+    expect(evaluateConstraints(d, r)).toEqual([]);
   });
 });

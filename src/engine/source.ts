@@ -20,7 +20,7 @@ export function effectiveSource(data: GameData, sel: SelectionInstance): Effecti
     return {
       constraints: node.constraints, modifiers: node.modifiers, modifierGroups: node.modifierGroups,
       costs: (node.costs ?? []).map(c => ({ ...c })), profiles: node.profiles ?? [],
-      categoryIds: node.categoryLinks.map(c => c.targetId),
+      categoryIds: [...new Set((node.categoryLinks ?? []).map(c => c.targetId))],
     };
   }
   const link = data.entryLink(sel.entryId);

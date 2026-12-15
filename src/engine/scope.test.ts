@@ -76,3 +76,11 @@ describe('scope', () => {
     expect(countSelections(ctx, { scope: 'ancestor', childId: 'm2', includeChildSelections: false })).toBe(1);
   });
 });
+
+describe('scope parent at the force root', () => {
+  test('a top-level selection resolves parent to the force roots and counts within the force', () => {
+    const ctx = ctxAtSelection(modelA, []);
+    expect(resolveScope(ctx, 'parent')).toEqual([modelA, linked]);
+    expect(countSelections(ctx, { scope: 'parent', childId: 'a-id', includeChildSelections: false })).toBe(1);
+  });
+});

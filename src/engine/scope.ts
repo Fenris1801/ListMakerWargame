@@ -11,7 +11,12 @@ const walk = (list: SelectionInstance[], out: SelectionInstance[]): SelectionIns
 const isContainerScope = (scope: string): boolean =>
   scope === 'force' || scope === 'roster' || scope === 'primary-catalogue';
 
+/** A top-level selection's conceptual parent is the Force: 'parent' there resolves to the force roots. */
+const parentIsForce = (ctx: EvalContext, scope: string): boolean =>
+  scope === 'parent' && ctx.self !== null && ctx.ancestors.length === 0;
+
 export function resolveScope(ctx: EvalContext, scope: string): SelectionInstance[] {
+  if (parentIsForce(ctx, scope)) return [...ctx.force.selections];
   switch (scope) {
     case 'self': return ctx.self ? [ctx.self] : [];
     case 'parent': return ctx.ancestors.length > 0 ? [ctx.ancestors[0]] : [];
@@ -48,7 +53,7 @@ export function selectionsInScope(
     const picked = opts.includeChildSelections ? walk(list, []) : list;
     for (const s of picked) candidates.add(s);
   };
-  if (isContainerScope(opts.scope)) children(nodes);
+  if (isContainerScope(opts.scope) || parentIsForce(ctx, opts.scope)) children(nodes);
   else for (const n of nodes) children(n.selections);
   return [...candidates].filter(s => opts.childId === undefined || s.matchIds.includes(opts.childId));
 }
