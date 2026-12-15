@@ -33,6 +33,7 @@ export function addSelection(
   const instance: SelectionInstance = {
     instanceId: uuid(),
     entryId: entry.id,
+    matchIds: 'targetId' in entry ? [entry.id, entry.targetId] : [entry.id],
     name: entry.name,
     entryType,
     number,

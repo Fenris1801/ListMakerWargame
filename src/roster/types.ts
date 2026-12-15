@@ -3,6 +3,8 @@ import type { Cost, Id } from '../data/types';
 export interface SelectionInstance {
   instanceId: string;
   entryId: Id;
+  /** Ids a condition/constraint childId may match: the entry id, plus an EntryLink's targetId. */
+  matchIds: Id[];
   name: string;
   entryType: 'model' | 'unit' | 'upgrade' | 'group';
   number: number;

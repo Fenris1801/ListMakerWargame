@@ -55,11 +55,14 @@ describe('roster', () => {
   test('groups and links', () => {
     const r = createRoster(data, 'Test', 700);
     const group = { kind: 'group', id: 'g', name: 'G' } as SelectionEntryGroup;
-    expect(addSelection(r.forces[0], group).entryType).toBe('group');
+    const gs = addSelection(r.forces[0], group);
+    expect(gs.entryType).toBe('group');
+    expect(gs.matchIds).toEqual(['g']);
     const link = { id: 'l', targetId: 't', name: 'L', linkType: 'selectionEntry',
       costs: [{ typeId: 'x', name: 'x', value: 5 }], categoryLinks: [] } as unknown as EntryLink;
     const s = addSelection(r.forces[0], link);
     expect(s.entryId).toBe('l');
+    expect(s.matchIds).toEqual(['l', 't']);
     expect(s.baseCosts).toEqual(link.costs);
   });
 });
