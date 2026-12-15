@@ -546,6 +546,36 @@ git commit -m "compute effective and total roster costs with limit status"
 
 ---
 
+### Task 8.5: Effective source resolution (link↔target merge) [inserted during execution — ruling R10]
+
+**Why inserted:** A `SelectionInstance` added from an `entryLink` stores `entryId = link.id` (links are not in the node index) and keeps only the link's `baseCosts`; its link-level constraints/modifiers and its target entry's constraints/modifiers/profiles/children are not reachable. An empirical scan of the 1184 TC entryLinks found 235 with own constraints, 334 with own modifiers, 321 with own costs — so a link-added selection cannot be validated or costed correctly without merging link + target. Tasks 9 (constraints) and 10 (validate) both depend on this, and Task 8's `effectiveCosts` is only correct for direct entries until it is rewired here.
+
+**Files:**
+- Modify: `src/data/game-data.ts` (add an EntryLink index)
+- Create: `src/engine/source.ts`
+- Modify: `src/engine/cost.ts` (`effectiveCosts` uses the resolver)
+- Test: `src/engine/source.test.ts`, extend `src/engine/cost.test.ts`
+
+**Interfaces:**
+- Consumes: `GameData` (Task 3), `EntryLink`/`SelectionEntry`/`SelectionEntryGroup`/`Constraint`/`Modifier`/`ModifierGroup`/`Cost`/`Profile` (Task 2), `SelectionInstance` (Task 4).
+- Produces:
+  - `GameData.entryLink(id: Id): EntryLink | undefined` — every `entryLink` across all documents indexed by its own id at load time.
+  - `interface EffectiveSource { constraints: Constraint[]; modifiers: Modifier[]; modifierGroups: ModifierGroup[]; costs: Cost[]; profiles: Profile[]; categoryIds: Id[] }`
+  - `function effectiveSource(data: GameData, sel: SelectionInstance): EffectiveSource` — merge rules (ruling R10): direct entry (`node(entryId)` found) → the entry's own fields. Link (`entryLink(entryId)` found) → `target = resolveEntryLink(link)`; `constraints = [...target.constraints, ...link.constraints]`; `modifiers`/`modifierGroups` likewise (UNION, target first); `costs` = merge by `typeId`, link overrides target per type, keep target-only and link-only types; `profiles` + child entries = target's; `categoryIds` = union of target and link `categoryLinks` targetIds. Dangling link (no target) → link-only, never crash. Neither found → empty `EffectiveSource` with `costs = sel.baseCosts`.
+
+- [ ] **Step 1: Write the failing tests** (`source.test.ts`): a direct entry returns its own constraints/costs; a link whose target has a `max` constraint AND the link adds another returns BOTH; a link cost of the same typeId as the target overrides it; a link cost of a new typeId is added to the target's; a dangling link returns the link's own fields and does not throw.
+- [ ] **Step 2: Run to verify they fail.** Run: `npm test -- source`. Expected: FAIL.
+- [ ] **Step 3: Implement** the `entryLink` index in `game-data.ts` and `effectiveSource` in `source.ts`; rewire `cost.ts` `effectiveCosts` so its base `EffectiveEntry.costs = effectiveSource(data, sel).costs` and it applies `effectiveSource(...).modifiers`/`modifierGroups` (so link-added selections get target modifiers). Keep direct-entry behavior identical.
+- [ ] **Step 4: Run to verify they pass** and the full suite stays green. Run: `npm test` and `npx tsc --noEmit`.
+- [ ] **Step 5: Commit.**
+
+```bash
+git add src/data/game-data.ts src/engine/source.ts src/engine/source.test.ts src/engine/cost.ts src/engine/cost.test.ts
+git commit -m "resolve effective source by merging entry links with their targets"
+```
+
+---
+
 ### Task 9: Constraint evaluation
 
 **Files:**
