@@ -1,0 +1,44 @@
+import type {
+  Constraint, Cost, Id, Modifier, ModifierGroup, Profile, SelectionEntry,
+} from '../data/types';
+import type { GameData } from '../data/game-data';
+import type { SelectionInstance } from '../roster/types';
+
+export interface EffectiveSource {
+  constraints: Constraint[];
+  modifiers: Modifier[];
+  modifierGroups: ModifierGroup[];
+  costs: Cost[];
+  profiles: Profile[];
+  categoryIds: Id[];
+}
+
+/** The rules-bearing fields of a selection: its entry, or an entryLink merged with its target (R10). */
+export function effectiveSource(data: GameData, sel: SelectionInstance): EffectiveSource {
+  const node = data.node(sel.entryId) as SelectionEntry | undefined;
+  if (node) {
+    return {
+      constraints: node.constraints, modifiers: node.modifiers, modifierGroups: node.modifierGroups,
+      costs: (node.costs ?? []).map(c => ({ ...c })), profiles: node.profiles ?? [],
+      categoryIds: node.categoryLinks.map(c => c.targetId),
+    };
+  }
+  const link = data.entryLink(sel.entryId);
+  if (link) {
+    const target = data.resolveEntryLink(link) as SelectionEntry | undefined;
+    const byType = new Map<Id, Cost>();
+    for (const c of [...(target?.costs ?? []), ...link.costs]) byType.set(c.typeId, { ...c });
+    const cats = [...(target?.categoryLinks ?? []), ...link.categoryLinks].map(c => c.targetId);
+    return {
+      constraints: [...(target?.constraints ?? []), ...link.constraints],
+      modifiers: [...(target?.modifiers ?? []), ...link.modifiers],
+      modifierGroups: [...(target?.modifierGroups ?? []), ...link.modifierGroups],
+      costs: [...byType.values()], profiles: target?.profiles ?? [],
+      categoryIds: [...new Set(cats)],
+    };
+  }
+  return {
+    constraints: [], modifiers: [], modifierGroups: [], costs: sel.baseCosts.map(c => ({ ...c })),
+    profiles: [], categoryIds: [],
+  };
+}

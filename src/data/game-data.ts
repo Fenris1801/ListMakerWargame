@@ -28,6 +28,7 @@ export class GameData {
   readonly catalogues: Catalogue[];
   readonly unresolved: Unresolved[] = [];
   private readonly nodes = new Map<Id, Node>();
+  private readonly links = new Map<Id, EntryLink>();
   private readonly categories = new Map<Id, CategoryEntry>();
   private readonly rules = new Map<Id, Rule>();
   private readonly seenUnresolved = new Set<string>();
@@ -42,6 +43,7 @@ export class GameData {
     for (const doc of docs) this.indexDocument(doc);
     // Second pass: all ids are known, so dangling links can be reported.
     for (const doc of docs) this.checkLinks(doc);
+    for (const doc of docs) this.indexLinks(doc);
   }
 
   static fromDocuments(docs: GameDocument[]): GameData {
@@ -59,6 +61,7 @@ export class GameData {
   node(id: Id): Node | undefined { return this.nodes.get(id); }
   categoryEntry(id: Id): CategoryEntry | undefined { return this.categories.get(id); }
   rule(id: Id): Rule | undefined { return this.rules.get(id); }
+  entryLink(id: Id): EntryLink | undefined { return this.links.get(id); }
 
   resolveEntryLink(link: EntryLink): Node | undefined {
     const target = this.nodes.get(link.targetId);
@@ -86,6 +89,16 @@ export class GameData {
   private indexNode(n: Node): void {
     this.nodes.set(n.id, n);
     for (const child of [...n.selectionEntries, ...n.selectionEntryGroups]) this.indexNode(child);
+  }
+
+  private indexLinks(doc: GameDocument): void {
+    const visit = (n: { entryLinks: EntryLink[]; selectionEntries: SelectionEntry[];
+      selectionEntryGroups: SelectionEntryGroup[] }): void => {
+      for (const l of n.entryLinks) this.links.set(l.id, l);
+      for (const c of [...n.selectionEntries, ...n.selectionEntryGroups]) visit(c);
+    };
+    visit(doc);
+    for (const n of [...doc.sharedSelectionEntries, ...doc.sharedSelectionEntryGroups]) visit(n);
   }
 
   private checkLinks(doc: GameDocument): void {

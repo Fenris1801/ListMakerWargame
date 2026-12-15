@@ -10,7 +10,7 @@ const GLORY = 'f3bb-a7e6-d476-f60b';
 const mkData = (nodes: Record<string, unknown> = {}, costTypes = [
   { id: DUCATS, name: 'Ducats', defaultCostLimit: -1 },
   { id: GLORY, name: 'Glory Points', defaultCostLimit: -1 },
-]): GameData => ({ system: { costTypes }, node: (id: string) => nodes[id] }) as unknown as GameData;
+]): GameData => ({ system: { costTypes }, node: (id: string) => nodes[id], entryLink: () => undefined }) as unknown as GameData;
 
 interface Spec { ducats: number; number?: number }
 const inst = (id: string, number: number, ducats: number, selections: SelectionInstance[] = []): SelectionInstance =>
@@ -35,7 +35,8 @@ describe('computeCosts', () => {
   });
   test('applies modifiers from the game-data entry', () => {
     const entry = { modifiers: [{ type: 'increment', field: DUCATS, value: '5', conditions: [], conditionGroups: [], repeats: [] }],
-      modifierGroups: [] };
+      modifierGroups: [], constraints: [], profiles: [], categoryLinks: [],
+      costs: [{ typeId: DUCATS, name: 'Ducats', value: 3 }] };
     const d = mkData({ model: entry });
     expect(computeCosts(d, rosterWith([{ ducats: 3, number: 2 }]))[DUCATS]).toBe(16);
   });
@@ -74,5 +75,20 @@ describe('eachSelectionContext', () => {
     expect(rows[1].ctx.ancestors.map(a => a.instanceId)).toEqual(['model']);
     expect(rows[1].ctx.self).toBe(rows[1].sel);
     expect(rows[1].ctx.force).toBe(roster.forces[0]);
+  });
+});
+
+describe('effectiveCosts for link-added selections', () => {
+  test('picks up the target entry cost and modifier', () => {
+    const target = { costs: [{ typeId: DUCATS, name: 'Ducats', value: 10 }],
+      modifiers: [{ type: 'increment', field: DUCATS, value: '5', conditions: [], conditionGroups: [], repeats: [] }],
+      modifierGroups: [], constraints: [], profiles: [], categoryLinks: [] };
+    const link = { id: 'lnk', targetId: 'tgt', costs: [], constraints: [], modifiers: [], modifierGroups: [], categoryLinks: [] };
+    const d = { system: { costTypes: [] }, node: () => undefined,
+      entryLink: (id: string) => (id === 'lnk' ? link : undefined),
+      resolveEntryLink: () => target } as unknown as GameData;
+    const roster = rosterWith([{ ducats: 0 }]);
+    roster.forces[0].selections[0].entryId = 'lnk';
+    expect(computeCosts(d, roster)[DUCATS]).toBe(15);
   });
 });
