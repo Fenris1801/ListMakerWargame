@@ -65,4 +65,29 @@ describe('resolveListView', () => {
     expect(view.totals.some(t => t.over)).toBe(true);
     expect(view.warnings.length).toBeGreaterThan(0);
   });
+  test('attaches instanceId violations to the nested selection only; id-less ones stay list-level', () => {
+    const maxEntry = data.catalogues.flatMap(c => c.sharedSelectionEntries).find(e =>
+      e.constraints.some(c => c.type === 'max' && c.value === 1 && c.field === 'selections'
+        && c.scope === 'roster'));
+    expect(maxEntry).toBeDefined();
+    const r = createRoster(data, 'Crusade', 0); // limit 0 -> id-less cost-over-limit warning too
+    const parent = addSelection(r.forces[0], entryWithProfiles());
+    const kids = [addSelection(parent, maxEntry!), addSelection(parent, maxEntry!)];
+    const view = resolveListView(data, savedFrom(r));
+    const all = [...view.errors, ...view.warnings];
+    const anchored = all.filter(v => v.code === 'constraint-max' && v.instanceId);
+    expect(anchored.length).toBeGreaterThan(0);
+    const psv = view.forces[0].selections[0];
+    for (const v of anchored) {
+      expect(kids.map(k => k.instanceId)).toContain(v.instanceId);
+      const child = psv.selections.find(s => s.instanceId === v.instanceId)!;
+      expect(child.violations).toContainEqual(v);
+      expect(psv.violations).not.toContainEqual(v);
+    }
+    const idless = all.filter(v => v.instanceId === undefined);
+    expect(idless.some(v => v.code === 'cost-over-limit')).toBe(true);
+    const onSelections = [psv, ...psv.selections].flatMap(s => s.violations);
+    for (const v of idless) expect(onSelections).not.toContainEqual(v);
+    expect(view.ok).toBe(false);
+  });
 });
