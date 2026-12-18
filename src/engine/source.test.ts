@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import type { GameData } from '../data/game-data';
 import type { SelectionInstance } from '../roster/types';
-import { effectiveSource } from './source';
+import { readFile } from 'node:fs/promises';
+import { GameData as RealGameData } from '../data/game-data';
+import type { SelectionEntry, SelectionEntryGroup } from '../data/types';
+import { addSelection, createRoster } from '../roster/roster';
+import { eachSelectionContext } from './context';
+import { effectiveCosts } from './cost';
+import { effectiveEntry, effectiveSource } from './source';
 
 const D = 'ducats';
 const G = 'glory';
@@ -59,5 +65,35 @@ describe('effectiveSource', () => {
     const s = effectiveSource(mk({}, {}), sel('X', [c(D, 7)]));
     expect(s.costs).toEqual([c(D, 7)]);
     expect(s.constraints).toEqual([]);
+  });
+});
+
+const real = await RealGameData.loadTrenchCrusade(async name =>
+  new Uint8Array(await readFile(`public/games/trench-crusade/bsdata/${name}`)));
+
+type Container = { selectionEntries: SelectionEntry[]; selectionEntryGroups: SelectionEntryGroup[] };
+function findEntry(c: Container, pred: (e: SelectionEntry) => boolean): SelectionEntry | undefined {
+  return c.selectionEntries.find(pred)
+    ?? [...c.selectionEntries, ...c.selectionEntryGroups].map(x => findEntry(x, pred)).find(Boolean);
+}
+const entryWithProfiles = (): SelectionEntry => {
+  for (const cat of real.catalogues) {
+    const pred = (e: SelectionEntry) => (e.profiles ?? []).length > 0;
+    const found = findEntry({ selectionEntries: cat.sharedSelectionEntries, selectionEntryGroups: [] }, pred)
+      ?? findEntry(cat, pred);
+    if (found) return found;
+  }
+  throw new Error('no entry with profiles');
+};
+
+describe('effectiveEntry', () => {
+  test('returns the resolved profiles and matches effectiveCosts for costs', () => {
+    const r = createRoster(real, 'T', 700);
+    const sel = addSelection(r.forces[0], entryWithProfiles());
+    const { ctx } = eachSelectionContext(real, r).find(x => x.sel === sel)!;
+    const e = effectiveEntry(ctx, sel);
+    expect(e.name).toBe(sel.name);
+    expect(e.profiles.length).toBeGreaterThan(0);
+    expect(e.costs).toEqual(effectiveCosts(ctx, sel));
   });
 });
