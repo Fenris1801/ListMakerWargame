@@ -10,6 +10,15 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
+/** Resolves on transaction commit (not request success), so commit-time failures reject. */
+function committed(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
 /** IndexedDB-backed ListStore. Uses the global `indexedDB`. */
 export class IdbListStore implements ListStore {
   private db?: Promise<IDBDatabase>;
@@ -36,8 +45,15 @@ export class IdbListStore implements ListStore {
     return db.transaction(STORE, mode).objectStore(STORE);
   }
 
+  private async write(op: (s: IDBObjectStore) => IDBRequest): Promise<void> {
+    const s = await this.store('readwrite');
+    const done = committed(s.transaction);
+    op(s);
+    await done;
+  }
+
   async save(list: SavedList): Promise<void> {
-    await request((await this.store('readwrite')).put(list));
+    await this.write(s => s.put(list));
   }
 
   async get(id: string): Promise<SavedList | undefined> {
@@ -50,6 +66,6 @@ export class IdbListStore implements ListStore {
   }
 
   async delete(id: string): Promise<void> {
-    await request((await this.store('readwrite')).delete(id));
+    await this.write(s => s.delete(id));
   }
 }
