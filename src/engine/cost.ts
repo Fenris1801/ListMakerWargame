@@ -2,17 +2,11 @@ import type { Cost, Id } from '../data/types';
 import type { GameData } from '../data/game-data';
 import type { Roster, SelectionInstance } from '../roster/types';
 import { eachSelectionContext, type EvalContext } from './context';
-import { effectiveSource } from './source';
-import { applyModifiers, type EffectiveEntry } from './modifiers';
+import { effectiveEntry } from './source';
 
 /** A selection's base costs after its entry's modifiers; NOT multiplied by `number`. */
 export function effectiveCosts(ctx: EvalContext, sel: SelectionInstance): Cost[] {
-  const src = effectiveSource(ctx.data, sel);
-  const base: EffectiveEntry = {
-    hidden: false, name: sel.name, costs: src.costs.map(c => ({ ...c })),
-    categoryIds: [...sel.categoryIds], constraints: [], profiles: [],
-  };
-  return applyModifiers(ctx, base, src.modifiers, src.modifierGroups).costs;
+  return effectiveEntry(ctx, sel).costs;
 }
 
 /** Total per cost-type id over the whole roster: effective cost × number, summed over all nesting. */

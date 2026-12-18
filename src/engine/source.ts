@@ -3,6 +3,8 @@ import type {
 } from '../data/types';
 import type { GameData } from '../data/game-data';
 import type { SelectionInstance } from '../roster/types';
+import type { EvalContext } from './context';
+import { applyModifiers, type EffectiveEntry } from './modifiers';
 
 export interface EffectiveSource {
   constraints: Constraint[];
@@ -41,4 +43,14 @@ export function effectiveSource(data: GameData, sel: SelectionInstance): Effecti
     constraints: [], modifiers: [], modifierGroups: [], costs: sel.baseCosts.map(c => ({ ...c })),
     profiles: [], categoryIds: [],
   };
+}
+
+/** The selection fully resolved: modifier-applied costs and profiles, name and categories. */
+export function effectiveEntry(ctx: EvalContext, sel: SelectionInstance): EffectiveEntry {
+  const src = effectiveSource(ctx.data, sel);
+  const base: EffectiveEntry = {
+    hidden: false, name: sel.name, costs: src.costs.map(c => ({ ...c })),
+    categoryIds: [...sel.categoryIds], constraints: [], profiles: src.profiles,
+  };
+  return applyModifiers(ctx, base, src.modifiers, src.modifierGroups);
 }

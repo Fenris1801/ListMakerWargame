@@ -1,3 +1,7 @@
 .superpowers/
 node_modules
 dist
+
+# Rulebook PDFs (copyrighted, large) — local reference only, never committed
+*.pdf
+TC-01D_ReglesDigitales_v5.pdf
