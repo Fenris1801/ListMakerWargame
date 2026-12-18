@@ -35,7 +35,7 @@ export function resolveListView(data: GameData, saved: SavedList): ListView {
       name: sel.name,
       entryType: sel.entryType,
       number: sel.number,
-      categoryNames: sel.categoryIds
+      categoryNames: eff.categoryIds
         .map(id => data.categoryEntry(id)?.name)
         .filter((n): n is string => Boolean(n)),
       profiles: eff.profiles.map(p => ({
