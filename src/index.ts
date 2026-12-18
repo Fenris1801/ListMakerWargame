@@ -16,3 +16,9 @@ export { summarize, InMemoryListStore, duplicateList } from './persist/store';
 export type { SavedListSummary, ListStore } from './persist/store';
 export { IdbListStore } from './persist/idb-store';
 export type { SavedList, CharacterExtras, CampaignState } from './persist/types';
+export { resolveListView } from './view/resolve';
+export type {
+  ListView, ForceView, SelectionView, ProfileView, CharacteristicView, CostView, CostTotalView,
+} from './view/resolve';
+export { loadGameData, browserDataReader } from './view/data-loader';
+export type { DataReader } from './view/data-loader';
